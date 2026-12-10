@@ -1,6 +1,7 @@
 package com.wallet;
 
 import java.math.BigDecimal;
+import com.mysql.cj.jdbc.AbandonedConnectionCleanupThread;
 
 public class WalletTest {
     public static void main(String[] args) {
@@ -55,9 +56,42 @@ public class WalletTest {
         //     System.out.println("Remaining Balance: " + wallet.getBalance());
         // }
 
-        TransferDAO tr=new TransferDAO();
-        tr.transferMoney(2,33,new BigDecimal("1000"));
-        tr.transferMoney(2,33,new BigDecimal("10000"));
+       TransferDAO dao = new TransferDAO();
 
+        //tr.transferMoney(1, 2, new BigDecimal("1000"));
+        //tr.transferMoney(1, 2, new BigDecimal("10000"));
+        //tr.transferMoney(1, 33, new BigDecimal("1000"));
+       // tr.transferMoney(33, 2, new BigDecimal("1000"));
+       //tr.transferMoney(5, 2, new BigDecimal("1000"));
+       //tr.transferMoney(1, 5, new BigDecimal("1000"));
+       //tr.transferMoney(1, 2, new BigDecimal("-1000"));
+      // tr.transferMoney(1, 2, new BigDecimal("0"));
+      //tr.transferMoney(1, 1, new BigDecimal("1000"));
+
+      try {
+
+           //dao.transferMoney(5, 2, new BigDecimal("1000"));
+           //dao.transferMoney(1, 2, new BigDecimal("-100"));
+           //dao.transferMoney(1, 2, new BigDecimal("0"));
+        //dao.transferMoney(1, 1, new BigDecimal("1000"));
+        dao.transferMoney(1, 2, null);
+        } catch (WalletNotFoundException e) {
+            System.out.println(e.getMessage());
+
+        } catch (WalletInactiveException e) {
+            System.out.println(e.getMessage());
+
+        } catch (InsufficientFundsException e) {
+            System.out.println(e.getMessage());
+
+        } catch (IllegalArgumentException e) {
+            System.out.println(e.getMessage());
+
+        } catch (TransferFailedException e) {
+            e.printStackTrace();
+        }
+        finally {
+            AbandonedConnectionCleanupThread.checkedShutdown();
+        }
     }
 }
