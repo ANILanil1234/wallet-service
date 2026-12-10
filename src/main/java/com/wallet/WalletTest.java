@@ -68,30 +68,33 @@ public class WalletTest {
       // tr.transferMoney(1, 2, new BigDecimal("0"));
       //tr.transferMoney(1, 1, new BigDecimal("1000"));
 
-      try {
+    //   try {
 
-           //dao.transferMoney(5, 2, new BigDecimal("1000"));
-           //dao.transferMoney(1, 2, new BigDecimal("-100"));
-           //dao.transferMoney(1, 2, new BigDecimal("0"));
-        //dao.transferMoney(1, 1, new BigDecimal("1000"));
-        dao.transferMoney(1, 2, null);
-        } catch (WalletNotFoundException e) {
-            System.out.println(e.getMessage());
+    //        //dao.transferMoney(5, 2, new BigDecimal("1000"));
+    //        //dao.transferMoney(1, 2, new BigDecimal("-100"));
+    //        //dao.transferMoney(1, 2, new BigDecimal("0"));
+    //     //dao.transferMoney(1, 1, new BigDecimal("1000"));
+    //     // dao.transferMoney(1, 2, null);
+    //     // } catch (WalletNotFoundException e) {
+    //     //     System.out.println(e.getMessage());
 
-        } catch (WalletInactiveException e) {
-            System.out.println(e.getMessage());
+    //     // } catch (WalletInactiveException e) {
+    //     //     System.out.println(e.getMessage());
 
-        } catch (InsufficientFundsException e) {
-            System.out.println(e.getMessage());
+    //     // } catch (InsufficientFundsException e) {
+    //     //     System.out.println(e.getMessage());
 
-        } catch (IllegalArgumentException e) {
-            System.out.println(e.getMessage());
+    //     // } catch (IllegalArgumentException e) {
+    //     //     System.out.println(e.getMessage());
 
-        } catch (TransferFailedException e) {
-            e.printStackTrace();
-        }
-        finally {
-            AbandonedConnectionCleanupThread.checkedShutdown();
-        }
+    //     // } catch (TransferFailedException e) {
+    //     //     e.printStackTrace();
+    //     // }
+    //     // finally {
+    //     //     AbandonedConnectionCleanupThread.checkedShutdown();
+    //     // }
+    // }
+    //dao.transferMoney(1, 2, new BigDecimal("1000"));
+    dao.transferMoney(1, 2, new BigDecimal("100000"));
     }
 }

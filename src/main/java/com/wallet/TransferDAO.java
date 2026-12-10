@@ -40,10 +40,17 @@ public class TransferDAO {
             AND status = 'ACTIVE'
             """;
 
+        String stmt3 = """
+            INSERT INTO transactions
+            (from_wallet_id, to_wallet_id, amount, status)
+            VALUES (?, ?, ?, 'SUCCESS')
+            """;
+
         try (
             Connection connection = DBConnection.getConnection();
             PreparedStatement ps1 = connection.prepareStatement(stmt1);
-            PreparedStatement ps2 = connection.prepareStatement(stmt2)
+            PreparedStatement ps2 = connection.prepareStatement(stmt2);
+            PreparedStatement ps3 = connection.prepareStatement(stmt3)
         ) {
 
             connection.setAutoCommit(false);
@@ -84,7 +91,21 @@ public class TransferDAO {
                     );
                 }
 
-                // 5. Commit transaction
+                // 5. Record transaction history
+                ps3.setLong(1,senderWalletId);
+                ps3.setLong(2, receiverWalletId);
+                ps3.setBigDecimal(3, amount);
+
+                int rowsAffected3=ps3.executeUpdate();
+
+                if(rowsAffected3 != 1)
+                {
+                    throw new TransferFailedException(
+                        "failed while adding to transaction table", null
+                    );
+                }
+                
+                // 6. Commit transaction
                 connection.commit();
 
                 System.out.println("Transfer successful");
