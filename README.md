@@ -81,3 +81,49 @@ Transfer ₹1,000 from Wallet 1 to Wallet 2.
 - Concurrency testing
 - Deadlock prevention
 - Monetary precision validation
+
+## Database ER Diagram
+
+```mermaid
+erDiagram
+    users ||--o| wallets : owns
+    wallets ||--o{ transactions : sends
+    wallets ||--o{ transactions : receives
+    transactions ||--o{ ledger_entries : contains
+    wallets ||--o{ ledger_entries : records
+
+    users {
+        bigint id PK
+        varchar(100) name
+        varchar(150) email UK
+    }
+
+    wallets {
+        bigint id PK
+        bigint user_id FK,UK
+        decimal(19,4) balance
+        bigint version
+        char(3) currency
+        varchar(20) status
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    transactions {
+        bigint id PK
+        bigint from_wallet_id FK
+        bigint to_wallet_id FK
+        decimal(19,4) amount
+        varchar(20) status
+        timestamp created_at
+    }
+
+    ledger_entries {
+        bigint id PK
+        bigint transaction_id FK
+        bigint wallet_id FK
+        varchar(6) entry_type
+        decimal(19,4) amount
+        timestamp created_at
+    }
+```

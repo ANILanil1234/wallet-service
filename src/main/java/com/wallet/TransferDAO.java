@@ -5,6 +5,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 
 public class TransferDAO {
 
@@ -46,11 +47,20 @@ public class TransferDAO {
             VALUES (?, ?, ?, 'SUCCESS')
             """;
 
+        String stmt4 = """
+            INSERT INTO ledger_entries
+            (transaction_id, wallet_id, entry_type, amount)
+            VALUES
+            (?, ?, 'CREDIT', ?),
+            (?, ?, 'DEBIT', ?)
+            """;
+
         try (
             Connection connection = DBConnection.getConnection();
             PreparedStatement ps1 = connection.prepareStatement(stmt1);
             PreparedStatement ps2 = connection.prepareStatement(stmt2);
-            PreparedStatement ps3 = connection.prepareStatement(stmt3)
+            PreparedStatement ps3 = connection.prepareStatement(stmt3,Statement.RETURN_GENERATED_KEYS);
+            PreparedStatement ps4 = connection.prepareStatement(stmt4);
         ) {
 
             connection.setAutoCommit(false);
@@ -104,7 +114,34 @@ public class TransferDAO {
                         "failed while adding to transaction table", null
                     );
                 }
-                
+                //6. get transaction ID
+                Long transactionId;
+                try(ResultSet rs=ps3.getGeneratedKeys())
+                {
+                    if(rs.next())
+                    {
+                        transactionId=rs.getLong(1);
+                    }
+                    else{
+                        throw new TransferFailedException(
+                            "failed to retrive transaction ID",null);
+                    }
+                }
+                //7.enter into ledger entries
+                ps4.setLong(1,transactionId);
+                ps4.setLong(2,receiverWalletId);
+                ps4.setBigDecimal(3,amount);
+                ps4.setLong(4,transactionId);
+                ps4.setLong(5,senderWalletId);
+                ps4.setBigDecimal(6,amount);
+
+                int rowsAffected4 = ps4.executeUpdate();
+
+                if (rowsAffected4 != 2) {
+                    throw new TransferFailedException(
+                        "Unable to add to ledger entries", null
+                    );
+                }
                 // 6. Commit transaction
                 connection.commit();
 
