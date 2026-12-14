@@ -1,129 +1,133 @@
-# wallet-service
-A project which includes Payment service and wallet and other details.
-Learned the MAVEN impotance and understood JDBC Practically
-Below are the steps create class connection to give url, userID, password
-then call object using class name and static DBGetconnection method inside this and create connection
-Create SQL statement and prepare them and pass arguments if required and do update or query
+## Payment & Wallet Service
 
-## Git Learning
+A Java-based payment and wallet management system designed to demonstrate transactional consistency, concurrent payment processing, double-entry ledger management and financial integrity.
 
-This project uses Git branches to manage development.
+## Technology Stack
 
-- main: Primary project branch.
-- learning: Branch used to practice Git workflows.
+- Java 21
+- MySQL
+- JDBC
+- Maven
+- Git and GitHub
+- ExecutorService for concurrent execution
 
-## Wallet-to-Wallet Transfer
+## Implemented Features
 
-Implemented atomic money transfers using Java, JDBC and MySQL.
-
-### Transfer Flow
-
-```mermaid
-flowchart TD
-    A[Transfer Request] --> B{Valid Input?}
-    B -- No --> C[Throw IllegalArgumentException]
-    B -- Yes --> D[Begin JDBC Transaction]
-    D --> E[Debit Sender Wallet]
-    E --> F[Credit Receiver Wallet]
-    F --> G{Both Updates Successful?}
-    G -- Yes --> H[Commit Transaction]
-    G -- No --> I[Rollback Transaction]
-    H --> J[Transfer Successful]
-    I --> K[Transfer Failed]
-```
-
-### Example Transfer
-
-Transfer ₹1,000 from Wallet 1 to Wallet 2.
-
-| Wallet | Before | After |
-|--------|--------|-------|
-| Sender | ₹10,000 | ₹9,000 |
-| Receiver | ₹5,000 | ₹6,000 |
-| Total | ₹15,000 | ₹15,000 |
-
-### Correctness Guarantees
-
-- Atomic debit and credit using JDBC transactions.
-- Rollback when either wallet update fails.
-- Prevention of insufficient balance transfers.
-- Validation of wallet existence and active status.
-- Prevention of negative, zero, null and self-transfers.
-- PreparedStatement for parameterized SQL queries.
-- BigDecimal for monetary calculations.
-
-### Testing Results
-
-| Test Case | Result |
-|-----------|--------|
-| Successful transfer | Passed |
-| Insufficient funds | Passed |
-| Invalid sender | Passed |
-| Invalid receiver | Passed |
-| Inactive sender | Passed |
-| Inactive receiver | Passed |
-| Negative amount | Passed |
-| Zero amount | Passed |
-| Self-transfer | Passed |
-| Null amount | Passed |
-
-**Manual tests passed:** 10/10
-
-**Total database balance before testing:** ₹20,000
-
-**Total database balance after testing:** ₹20,000
-
-### Upcoming Improvements
-
+- User creation and management
+- Wallet creation with one wallet per user
+- Wallet-to-wallet money transfers
+- Simulated external bank accounts
+- Deposits from external accounts to wallets
+- Withdrawals from wallets to external accounts
+- Internal and external double-entry ledgers
+- Transaction history management
 - Custom exception handling
-- Transaction history
-- Double-entry ledger
-- Concurrency testing
-- Deadlock prevention
-- Monetary precision validation
+- Atomic transaction rollback
+- Concurrent payment processing
+- Prevention of concurrent overspending
 
-## Database ER Diagram
+## Application Architecture
+
+The application follows a layered architecture:
+
+- **Model Layer:** Represents application entities.
+- **DAO Layer:** Handles database operations using JDBC.
+- **Service Layer:** Manages business logic, validations and transaction boundaries.
+- **Database Layer:** Stores users, wallets, transactions and ledger entries.
+
+## Transaction Management
+
+All payment operations execute within a single JDBC transaction.
+
+- Auto-commit is disabled.
+- Database rows are locked using SELECT FOR UPDATE.
+- Wallets are locked in a consistent order to reduce deadlock risk.
+- Conditional balance updates prevent overspending.
+- Transaction and ledger records are inserted within the same transaction.
+- Changes are committed only after successful execution.
+- Exceptions trigger transaction rollback.
+
+## Financial Integrity
+
+The system maintains financial consistency through:
+
+- BigDecimal for monetary calculations.
+- DECIMAL(19,4) for database monetary values.
+- Non-negative balance constraints.
+- Double-entry ledger recording.
+- Account ownership and currency validation.
+- System wallet restrictions.
+- Atomic balance and ledger updates.
+
+## Deposit and Withdrawal Architecture
+
+A dedicated system wallet acts as an intermediary between simulated external bank accounts and user wallets.
+
+**Deposit flow:**
+
+External Account → System Wallet → User Wallet
+
+**Withdrawal flow:**
+
+User Wallet → System Wallet → External Account
+
+Both internal and external transactions are linked and executed within the same database transaction.
+
+## Concurrency Testing
+
+Concurrent operations were tested using ExecutorService with 10 worker threads.
+
+| Test Scenario | Requests | Successful | Expected Rejections |
+|---|---:|---:|---:|
+| Concurrent transfers | 100 | 100 | 0 |
+| Concurrent deposits | 100 | 100 | 0 |
+| Concurrent withdrawals | 100 | 100 | 0 |
+| Mixed payment operations | 100 | 100 | 0 |
+| Concurrent insufficient balance | 100 | 23 | 77 |
+| Total | 500 | 423 | 77 |
+
+## Financial Consistency Results
+
+- Initial combined balance: INR 58,000
+- Final combined balance: INR 58,000
+- Financial discrepancy: INR 0
+- Unexpected failures: 0 reported
+- System wallet final balance: INR 0
+
+Manual SQL verification was performed to validate account balances, transaction counts, ledger consistency and transaction mappings.
+
+## Current Limitations and Future Enhancements
+
+- External bank accounts are simulated locally.
+- Automated JUnit integration tests.
+- Spring Boot REST APIs.
+- Authentication and authorization.
+- Idempotency and duplicate request prevention.
+- Transaction state management.
+- Database connection pooling.
+- Deadlock retry mechanisms.
+- Monitoring and observability.
+- Real external payment integration.
 
 ```mermaid
 erDiagram
     users ||--o| wallets : owns
+    users ||--o{ external_accounts : owns
+
     wallets ||--o{ transactions : sends
     wallets ||--o{ transactions : receives
+
     transactions ||--o{ ledger_entries : contains
     wallets ||--o{ ledger_entries : records
 
-    users {
-        bigint id PK
-        varchar(100) name
-        varchar(150) email UK
-    }
+    external_accounts ||--o{ external_transactions : participates
+    wallets ||--o{ external_transactions : system_wallet
 
-    wallets {
-        bigint id PK
-        bigint user_id FK,UK
-        decimal(19,4) balance
-        bigint version
-        char(3) currency
-        varchar(20) status
-        timestamp created_at
-        timestamp updated_at
-    }
+    transactions ||--o| external_transactions : linked_to
 
-    transactions {
-        bigint id PK
-        bigint from_wallet_id FK
-        bigint to_wallet_id FK
-        decimal(19,4) amount
-        varchar(20) status
-        timestamp created_at
-    }
+    external_transactions ||--o{ external_ledger_entries : contains
 
-    ledger_entries {
-        bigint id PK
-        bigint transaction_id FK
-        bigint wallet_id FK
-        varchar(6) entry_type
-        decimal(19,4) amount
-        timestamp created_at
-    }
+    external_accounts o|--o{ external_ledger_entries : records
+    wallets o|--o{ external_ledger_entries : records
 ```
+

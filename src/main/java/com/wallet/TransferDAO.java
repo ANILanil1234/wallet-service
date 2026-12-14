@@ -9,160 +9,142 @@ import java.sql.Statement;
 
 public class TransferDAO {
 
-    public void transferMoney(long senderWalletId,
-                              long receiverWalletId,
-                              BigDecimal amount) {
+    public long transferMoney(
+        Connection connection,
+        long senderWalletId,
+        long receiverWalletId,
+        BigDecimal amount) throws SQLException {
 
-        // 1. Input validation
+        // Validate input
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException(
-                "Amount must be greater than zero"
-            );
+                    "Amount must be greater than zero");
         }
 
         if (senderWalletId == receiverWalletId) {
             throw new IllegalArgumentException(
-                "Sender and receiver cannot be the same"
-            );
+                    "Sender and receiver cannot be the same");
         }
 
+        // SQL queries
         String stmt1 = """
-            UPDATE wallets
-            SET balance = balance - ?
-            WHERE id = ?
-            AND balance >= ?
-            AND status = 'ACTIVE'
-            """;
+                UPDATE wallets
+                SET balance = balance - ?
+                WHERE id = ?
+                AND balance >= ?
+                AND status = 'ACTIVE'
+                """;
 
         String stmt2 = """
-            UPDATE wallets
-            SET balance = balance + ?
-            WHERE id = ?
-            AND status = 'ACTIVE'
-            """;
+                UPDATE wallets
+                SET balance = balance + ?
+                WHERE id = ?
+                AND status = 'ACTIVE'
+                """;
 
         String stmt3 = """
-            INSERT INTO transactions
-            (from_wallet_id, to_wallet_id, amount, status)
-            VALUES (?, ?, ?, 'SUCCESS')
-            """;
+                INSERT INTO transactions
+                (from_wallet_id, to_wallet_id, amount, status)
+                VALUES (?, ?, ?, 'SUCCESS')
+                """;
 
         String stmt4 = """
-            INSERT INTO ledger_entries
-            (transaction_id, wallet_id, entry_type, amount)
-            VALUES
-            (?, ?, 'CREDIT', ?),
-            (?, ?, 'DEBIT', ?)
-            """;
+                INSERT INTO ledger_entries
+                (transaction_id, wallet_id, entry_type, amount)
+                VALUES (?, ?, 'CREDIT', ?),
+                    (?, ?, 'DEBIT', ?)
+                """;
 
         try (
-            Connection connection = DBConnection.getConnection();
-            PreparedStatement ps1 = connection.prepareStatement(stmt1);
-            PreparedStatement ps2 = connection.prepareStatement(stmt2);
-            PreparedStatement ps3 = connection.prepareStatement(stmt3,Statement.RETURN_GENERATED_KEYS);
-            PreparedStatement ps4 = connection.prepareStatement(stmt4);
+            PreparedStatement ps1 =
+                    connection.prepareStatement(stmt1);
+
+            PreparedStatement ps2 =
+                    connection.prepareStatement(stmt2);
+
+            PreparedStatement ps3 =
+                    connection.prepareStatement(
+                            stmt3, Statement.RETURN_GENERATED_KEYS);
+
+            PreparedStatement ps4 =
+                    connection.prepareStatement(stmt4)
         ) {
 
-            connection.setAutoCommit(false);
-
-            try {
-
-                // 2. Validate and lock wallets in consistent order
-                if (senderWalletId < receiverWalletId) {
-                    validateWallet(connection, senderWalletId, amount);
-                    validateWallet(connection, receiverWalletId, null);
-                } else {
-                    validateWallet(connection, receiverWalletId, null);
-                    validateWallet(connection, senderWalletId, amount);
-                }
-
-                // 3. Debit sender
-                ps1.setBigDecimal(1, amount);
-                ps1.setLong(2, senderWalletId);
-                ps1.setBigDecimal(3, amount);
-
-                int rowsAffected1 = ps1.executeUpdate();
-
-                if (rowsAffected1 != 1) {
-                    throw new TransferFailedException(
-                        "Sender debit failed", null
-                    );
-                }
-
-                // 4. Credit receiver
-                ps2.setBigDecimal(1, amount);
-                ps2.setLong(2, receiverWalletId);
-
-                int rowsAffected2 = ps2.executeUpdate();
-
-                if (rowsAffected2 != 1) {
-                    throw new TransferFailedException(
-                        "Receiver credit failed", null
-                    );
-                }
-
-                // 5. Record transaction history
-                ps3.setLong(1,senderWalletId);
-                ps3.setLong(2, receiverWalletId);
-                ps3.setBigDecimal(3, amount);
-
-                int rowsAffected3=ps3.executeUpdate();
-
-                if(rowsAffected3 != 1)
-                {
-                    throw new TransferFailedException(
-                        "failed while adding to transaction table", null
-                    );
-                }
-                //6. get transaction ID
-                Long transactionId;
-                try(ResultSet rs=ps3.getGeneratedKeys())
-                {
-                    if(rs.next())
-                    {
-                        transactionId=rs.getLong(1);
-                    }
-                    else{
-                        throw new TransferFailedException(
-                            "failed to retrive transaction ID",null);
-                    }
-                }
-                //7.enter into ledger entries
-                ps4.setLong(1,transactionId);
-                ps4.setLong(2,receiverWalletId);
-                ps4.setBigDecimal(3,amount);
-                ps4.setLong(4,transactionId);
-                ps4.setLong(5,senderWalletId);
-                ps4.setBigDecimal(6,amount);
-
-                int rowsAffected4 = ps4.executeUpdate();
-
-                if (rowsAffected4 != 2) {
-                    throw new TransferFailedException(
-                        "Unable to add to ledger entries", null
-                    );
-                }
-                // 6. Commit transaction
-                connection.commit();
-
-                System.out.println("Transfer successful");
-
-            } catch (SQLException | RuntimeException e) {
-
-                try {
-                    connection.rollback();
-                } catch (SQLException rollbackException) {
-                    e.addSuppressed(rollbackException);
-                }
-
-                throw e;
+            // Acquire locks in consistent order
+            if (senderWalletId < receiverWalletId) {
+                validateWallet(connection, senderWalletId, amount);
+                validateWallet(connection, receiverWalletId, null);
+            } else {
+                validateWallet(connection, receiverWalletId, null);
+                validateWallet(connection, senderWalletId, amount);
             }
 
-        } catch (SQLException e) {
+            // Debit sender
+            ps1.setBigDecimal(1, amount);
+            ps1.setLong(2, senderWalletId);
+            ps1.setBigDecimal(3, amount);
 
-            throw new TransferFailedException(
-                "Database operation failed", e
-            );
+            int rowsAffected1 = ps1.executeUpdate();
+
+            if (rowsAffected1 != 1) {
+                throw new TransferFailedException(
+                        "Sender debit failed", null);
+            }
+
+            // Credit receiver
+            ps2.setBigDecimal(1, amount);
+            ps2.setLong(2, receiverWalletId);
+
+            int rowsAffected2 = ps2.executeUpdate();
+
+            if (rowsAffected2 != 1) {
+                throw new TransferFailedException(
+                        "Receiver credit failed", null);
+            }
+
+            // Insert transaction record
+            ps3.setLong(1, senderWalletId);
+            ps3.setLong(2, receiverWalletId);
+            ps3.setBigDecimal(3, amount);
+
+            int rowsAffected3 = ps3.executeUpdate();
+
+            if (rowsAffected3 != 1) {
+                throw new TransferFailedException(
+                        "Transaction insertion failed", null);
+            }
+
+            // Retrieve generated transaction ID
+            long transactionId;
+
+            try (ResultSet rs = ps3.getGeneratedKeys()) {
+
+                if (rs.next()) {
+                    transactionId = rs.getLong(1);
+                } else {
+                    throw new TransferFailedException(
+                            "Failed to retrieve transaction ID", null);
+                }
+            }
+
+            // Receiver CREDIT ledger entry
+            ps4.setLong(1, transactionId);
+            ps4.setLong(2, receiverWalletId);
+            ps4.setBigDecimal(3, amount);
+
+            // Sender DEBIT ledger entry
+            ps4.setLong(4, transactionId);
+            ps4.setLong(5, senderWalletId);
+            ps4.setBigDecimal(6, amount);
+
+            int rowsAffected4 = ps4.executeUpdate();
+
+            if (rowsAffected4 != 2) {
+                throw new TransferFailedException(
+                        "Unable to add ledger entries", null);
+            }
+
+            return transactionId;
         }
     }
 

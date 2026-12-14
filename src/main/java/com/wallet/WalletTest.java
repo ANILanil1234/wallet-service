@@ -99,6 +99,6 @@ public class WalletTest {
     //ao.transferMoney(1, 2, new BigDecimal("1000"));
     //dao.transferMoney(1, 2, new BigDecimal("100000"));
     //dao.transferMoney(1, 999, new BigDecimal("1000"));
-    dao.transferMoney(1, 2, new BigDecimal("1000"));
+    //dao.transferMoney(1, 2, new BigDecimal("1000"));
     }
 }
